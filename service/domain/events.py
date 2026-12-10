@@ -1,5 +1,6 @@
 """Attribute feedback and report bounded samples by publication epoch."""
 from ..errors import ServiceError
+from . import stop_decision
 from .editions import identifier, integer
 
 
@@ -37,6 +38,53 @@ def attribute(db, data, policy):
         raise ServiceError(409, 'ingest_closed', 'Feedback was received after the late arrival window')
     db.execute('INSERT INTO outcome VALUES(?,?,?,?,?)', (event, receipt, label, at, received))
     return {'recorded': True, 'item': related['item'], 'epoch': related['epoch'], 'label': label}
+
+
+def shift_counts(db, scope, epoch, at, shift=None, shift_size=12, exclude=None):
+    """Aggregate the shift under judgment for the whole-shift stop verdict.
+
+    A shift is a block of ``shift_size`` consecutive calls in one scope and
+    edition.  The block under judgment is the most recent *completed* block
+    before this call; until the first block completes, the calls so far form
+    the block.  So the shift that just finished decides the next caller's
+    question, and every caller during the following shift sees that same
+    verdict.
+
+    Only receipts whose call time is at or before ``at`` are visible, and a
+    result received after ``at`` does not leak into the verdict.  Calls whose
+    result has not arrived stay in the cohort as ``pending``.
+
+    ``shift`` pins one explicitly labelled block.  ``exclude`` omits one
+    receipt from the counts; the caller's own pending call must not count
+    against itself when it is issued or replayed.
+    """
+    rows = db.execute('''SELECT r.receipt, r.shift, r.seq,
+            o.label, o.event IS NOT NULL AS labelled
+        FROM dispatch_receipt r
+        LEFT JOIN outcome o ON o.receipt=r.receipt AND o.received<=?
+        WHERE r.scope=? AND r.epoch=? AND r.at<=? AND r.item IS NOT NULL
+        ORDER BY r.seq''', (at, scope, epoch, at)).fetchall()
+    if shift is not None:
+        selected = [row for row in rows if row['shift'] == shift]
+    else:
+        position = len(rows)
+        if exclude is not None:
+            for index, row in enumerate(rows):
+                if row['receipt'] == exclude:
+                    position = index
+                    break
+        completed = position // shift_size if shift_size and shift_size > 0 else 0
+        if completed >= 1:
+            selected = rows[(completed - 1) * shift_size:completed * shift_size]
+        else:
+            selected = rows[:position]
+    if exclude is not None:
+        selected = [row for row in selected if row['receipt'] != exclude]
+    successes = sum(1 for row in selected if row['label'] == stop_decision.SUCCESS)
+    failures = sum(1 for row in selected if row['label'] in stop_decision.FAILURES)
+    pending = sum(1 for row in selected if not row['labelled'])
+    return {'successes': successes, 'failures': failures, 'pending': pending,
+            'cohort': len(selected), 'shift': shift}
 
 
 def current(db, scope, epoch, at):

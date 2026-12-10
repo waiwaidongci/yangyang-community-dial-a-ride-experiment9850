@@ -3,7 +3,7 @@ from hashlib import blake2s
 import json
 from ..codec import encode, payload_hash
 from ..errors import ServiceError
-from . import editions, events, live_sources
+from . import editions, events, live_sources, stop_decision
 
 
 def configure(db):
@@ -12,6 +12,10 @@ def configure(db):
         segment TEXT NOT NULL, epoch INTEGER NOT NULL REFERENCES transition(epoch),
         at INTEGER NOT NULL, item TEXT, request_hash TEXT NOT NULL, result TEXT NOT NULL
     )''')
+    columns = {row['name'] for row in db.execute('PRAGMA table_info(dispatch_receipt)')}
+    if 'shift' not in columns:
+        db.execute('ALTER TABLE dispatch_receipt ADD COLUMN shift TEXT')
+    db.execute('CREATE INDEX IF NOT EXISTS dispatch_by_shift ON dispatch_receipt(scope,epoch,shift,at)')
     db.execute('''CREATE TABLE IF NOT EXISTS traffic_lease(
         subject TEXT NOT NULL, family TEXT NOT NULL, scope TEXT NOT NULL,
         started INTEGER NOT NULL, expiry INTEGER NOT NULL,
@@ -29,18 +33,26 @@ def evaluate(db, request, active, policy):
     for key in active['entries']:
         candidate_status[key] = live_sources.view(db, request['scope'], key, request['at'], active['ttl'])
     history = events.current(db, request['scope'], active['epoch'], request['at'])
+    shift = events.shift_counts(db, request['scope'], active['epoch'], request['at'],
+                                request['shift'], active['settings']['shift_size'],
+                                exclude=request['receipt'])
+    verdict = stop_decision.verdict(shift['successes'], shift['failures'], shift['pending'],
+                                    active['settings']['min_sample'])
     digest = blake2s(f"{active['edition']}:{policy.assignment_key(request)}".encode(), digest_size=8).digest()
     bucket = int.from_bytes(digest, 'big') % 10_000
-    ranked = policy.select(active, request['input'], candidate_status, history, bucket)
+    ranked = policy.select(active, request['input'], candidate_status, history, bucket, verdict)
     return {'edition': active['edition'], 'epoch': active['epoch'], 'bucket': bucket,
             'selected': ranked[0]['key'] if ranked else None, 'results': ranked,
+            'stop': verdict, 'review': stop_decision.review_state(verdict),
             'sources': {key: {k: v for k, v in state.items() if k != 'values'}
                         for key, state in candidate_status.items()}}
 
 
 def parse(data, policy):
+    shift = data.get('shift')
     return {'receipt': editions.identifier(data['receipt'], 'receipt'),
             'scope': editions.identifier(data['scope'], 'scope'), 'at': editions.integer(data['at'], 'at'),
+            'shift': None if shift is None else editions.identifier(shift, 'shift'),
             'input': policy.context(data)}
 
 
@@ -75,9 +87,9 @@ def run(db, data, policy):
             raise ServiceError(409, 'receipt_invalidated', 'Live decision changed since this receipt was issued')
         return {**output, 'reused': True}
     lease(db, request, output, active, policy)
-    db.execute('''INSERT INTO dispatch_receipt(receipt,scope,segment,epoch,at,item,request_hash,result)
-        VALUES(?,?,?,?,?,?,?,?)''', (receipt, request['scope'], policy.segment(request['input']), active['epoch'],
-                                    request['at'], output['selected'], signature, encode(output)))
+    db.execute('''INSERT INTO dispatch_receipt(receipt,scope,segment,epoch,at,item,shift,request_hash,result)
+        VALUES(?,?,?,?,?,?,?,?,?)''', (receipt, request['scope'], policy.segment(request['input']), active['epoch'],
+                                    request['at'], output['selected'], request['shift'], signature, encode(output)))
     return {**output, 'reused': False}
 
 

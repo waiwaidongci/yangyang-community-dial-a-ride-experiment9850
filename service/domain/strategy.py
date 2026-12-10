@@ -28,7 +28,8 @@ def settings(data):
     return {'holdout_bp': integer(data.get('holdout_bp', 0), 'holdout_bp', 0, 10000),
             'min_sample': integer(data.get('min_sample', 3), 'min_sample', 1, 500),
             'budget': integer(data.get('budget', 180), 'budget', 1, 3600),
-            'scope_floor': integer(data.get('scope_floor', 2), 'scope_floor', 1, 30)}
+            'scope_floor': integer(data.get('scope_floor', 2), 'scope_floor', 1, 30),
+            'shift_size': integer(data.get('shift_size', 12), 'shift_size', 1, 500)}
 
 
 def assignment_key(request):
@@ -140,7 +141,30 @@ def eligible(row, ask):
     return ask['segment'] in row['zones'] and ask['party'] <= row['max_party'] and row['response'] <= ask['remaining']
 
 
-def select(active, ask, sources, history, bucket):
+def apply_verdict(active, ask, ranked, verdict):
+    """Withhold the short question unless the whole shift permits it.
+
+    A settled stop or a pending review both fall back to the original question.
+    The caller still receives a question and a receipt; only the treatment
+    question is withheld, so the shift verdict governs the next call.
+    """
+    if verdict is None or verdict['serve_treatment']:
+        return ranked
+    baseline = active['baseline']
+    reason = 'shift_pending_review' if verdict['verdict'] == 'pending_review' else 'shift_stop'
+    kept = [row for row in ranked if row['key'] == baseline]
+    if kept:
+        return [{**kept[0], 'reason': reason}]
+    # The short question was withheld and the baseline cannot serve this caller
+    # (zone, party size or remaining time).  Offer the baseline anyway: the
+    # caller needs a question, and the stop verdict outranks the eligibility
+    # filter that only ever guarded the treatment.
+    if active['entries'][baseline]['response'] <= ask['remaining']:
+        return [choice(baseline, 0, reason, depot=ask['segment'], bucket=ask['bucket'])]
+    return []
+
+
+def select(active, ask, sources, history, bucket, verdict=None):
     baseline = active['baseline']
     candidates = []
     fallback = 'control_cohort'
@@ -162,7 +186,9 @@ def select(active, ask, sources, history, bucket):
                 continue
             candidates.append(choice(key, 100 * spare - row['response'] / 10, 'question_treatment', idle_fraction=round(spare, 3)))
     if candidates:
-        return score_order(candidates)
-    if eligible(active['entries'][baseline], ask) and sources[baseline]['state'] != 'disabled':
-        return [choice(baseline, 0, fallback, depot=ask['segment'], bucket=bucket)]
-    return []
+        ranked = score_order(candidates)
+    elif eligible(active['entries'][baseline], ask) and sources[baseline]['state'] != 'disabled':
+        ranked = [choice(baseline, 0, fallback, depot=ask['segment'], bucket=bucket)]
+    else:
+        return []
+    return apply_verdict(active, {**ask, 'bucket': bucket}, ranked, verdict)
