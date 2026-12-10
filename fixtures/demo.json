@@ -1,0 +1,421 @@
+[
+  {
+    "action": "stage-callback-question-sets",
+    "data": {
+      "name": "opening-edition",
+      "baseline": "manual-question",
+      "ttl": 90,
+      "budget": 175,
+      "min_sample": 1,
+      "scope_floor": 1,
+      "holdout_bp": 1500,
+      "entries": [
+        {
+          "key": "manual-question",
+          "label": "manual-question public output",
+          "zones": [
+            "linden",
+            "south"
+          ],
+          "max_party": 8,
+          "expected_seconds": 45
+        },
+        {
+          "key": "short-question",
+          "label": "short-question public output",
+          "zones": [
+            "linden",
+            "south"
+          ],
+          "max_party": 5,
+          "expected_seconds": 25
+        },
+        {
+          "key": "partial-row"
+        }
+      ]
+    },
+    "expect": {
+      "edition": 1,
+      "accepted": 2
+    }
+  },
+  {
+    "action": "activate-callback-question-sets",
+    "data": {
+      "edition": 1,
+      "epoch": 0,
+      "at": 80
+    },
+    "expect": {
+      "edition": 1,
+      "epoch": 1
+    }
+  },
+  {
+    "action": "bind-fleet-timer",
+    "data": {
+      "scope": "linden-depot",
+      "key": "manual-question",
+      "expected_generation": 0,
+      "at": 90
+    },
+    "expect": {
+      "generation": 1
+    }
+  },
+  {
+    "action": "ingest-line-utilization",
+    "data": {
+      "scope": "linden-depot",
+      "key": "manual-question",
+      "generation": 1,
+      "sequence": 1,
+      "schema": 1,
+      "at": 100,
+      "payload": {
+        "period_seconds": 60,
+        "lines": 2,
+        "talk_seconds": 64
+      }
+    },
+    "expect": {
+      "recorded": "usable"
+    }
+  },
+  {
+    "action": "bind-fleet-timer",
+    "data": {
+      "scope": "linden-depot",
+      "key": "short-question",
+      "expected_generation": 0,
+      "at": 90
+    },
+    "expect": {
+      "generation": 1
+    }
+  },
+  {
+    "action": "ingest-line-utilization",
+    "data": {
+      "scope": "linden-depot",
+      "key": "short-question",
+      "generation": 1,
+      "sequence": 1,
+      "schema": 2,
+      "at": 100,
+      "payload": {
+        "period_seconds": 60,
+        "lines": 4,
+        "talk_seconds": 140,
+        "wrap_seconds": 25,
+        "idle_seconds": 75
+      }
+    },
+    "expect": {
+      "recorded": "usable"
+    }
+  },
+  {
+    "action": "assign-callback-question-set",
+    "data": {
+      "scope": "linden-depot",
+      "at": 110,
+      "receipt": "result-1",
+      "depot": "linden",
+      "caller": "caller-a",
+      "party": 2,
+      "remaining_seconds": 60
+    },
+    "expect": {
+      "selected": "short-question",
+      "epoch": 1
+    }
+  },
+  {
+    "action": "record-callback-result",
+    "data": {
+      "receipt": "result-1",
+      "event": "feedback-1",
+      "at": 112,
+      "received": 113,
+      "label": "ride_reserved"
+    },
+    "expect": {
+      "recorded": true,
+      "item": "short-question"
+    }
+  },
+  {
+    "action": "ingest-line-utilization",
+    "data": {
+      "scope": "linden-depot",
+      "key": "short-question",
+      "generation": 1,
+      "sequence": 2,
+      "schema": 2,
+      "at": 120,
+      "payload": {
+        "period_seconds": 60,
+        "lines": 4,
+        "talk_seconds": 140,
+        "wrap_seconds": 40,
+        "idle_seconds": 75
+      }
+    },
+    "expect": {
+      "recorded": "usable"
+    }
+  },
+  {
+    "action": "diagnose-current-inputs",
+    "data": {
+      "scope": "linden-depot",
+      "at": 121,
+      "receipt": "degraded",
+      "depot": "linden",
+      "caller": "caller-a",
+      "party": 2,
+      "remaining_seconds": 60
+    },
+    "expect": {
+      "violations": 1,
+      "findings": [
+        {
+          "key": "short-question",
+          "causes": [
+            "line_time_balance"
+          ],
+          "generation": 1,
+          "sequence": 2,
+          "state": "fresh",
+          "observed_at": 120
+        }
+      ]
+    }
+  },
+  {
+    "action": "assign-callback-question-set",
+    "data": {
+      "scope": "linden-depot",
+      "at": 121,
+      "receipt": "degraded",
+      "depot": "linden",
+      "caller": "caller-a",
+      "party": 2,
+      "remaining_seconds": 60
+    },
+    "expect": {
+      "selected": "manual-question"
+    }
+  },
+  {
+    "action": "compare-receipt-inputs",
+    "data": {
+      "receipt": "result-1",
+      "at": 121
+    },
+    "expect": {
+      "repeatable_inputs": false
+    }
+  },
+  {
+    "action": "ingest-line-utilization",
+    "data": {
+      "scope": "linden-depot",
+      "key": "short-question",
+      "generation": 1,
+      "sequence": 3,
+      "schema": 2,
+      "at": 122,
+      "payload": {
+        "period_seconds": 60,
+        "lines": 4,
+        "talk_seconds": 140,
+        "wrap_seconds": 25,
+        "idle_seconds": 75
+      }
+    },
+    "expect": {
+      "recorded": "usable"
+    }
+  },
+  {
+    "action": "diagnose-current-inputs",
+    "data": {
+      "scope": "linden-depot",
+      "at": 123,
+      "receipt": "recovered",
+      "depot": "linden",
+      "caller": "caller-a",
+      "party": 2,
+      "remaining_seconds": 60
+    },
+    "expect": {
+      "violations": 0,
+      "findings": []
+    }
+  },
+  {
+    "action": "assign-callback-question-set",
+    "data": {
+      "scope": "linden-depot",
+      "at": 123,
+      "receipt": "recovered",
+      "depot": "linden",
+      "caller": "caller-a",
+      "party": 2,
+      "remaining_seconds": 60
+    },
+    "expect": {
+      "selected": "short-question"
+    }
+  },
+  {
+    "action": "assign-callback-question-set",
+    "data": {
+      "scope": "linden-depot",
+      "at": 124,
+      "receipt": "stable-control",
+      "depot": "linden",
+      "caller": "control-7",
+      "party": 2,
+      "remaining_seconds": 60
+    },
+    "expect": {
+      "selected": "manual-question"
+    }
+  },
+  {
+    "action": "bind-fleet-timer",
+    "data": {
+      "scope": "other-scope",
+      "key": "manual-question",
+      "expected_generation": 0,
+      "at": 90
+    },
+    "expect": {
+      "generation": 1
+    }
+  },
+  {
+    "action": "ingest-line-utilization",
+    "data": {
+      "scope": "other-scope",
+      "key": "manual-question",
+      "generation": 1,
+      "sequence": 1,
+      "schema": 1,
+      "at": 100,
+      "payload": {
+        "period_seconds": 60,
+        "lines": 2,
+        "talk_seconds": 64
+      }
+    },
+    "expect": {
+      "recorded": "usable"
+    }
+  },
+  {
+    "action": "bind-fleet-timer",
+    "data": {
+      "scope": "other-scope",
+      "key": "short-question",
+      "expected_generation": 0,
+      "at": 90
+    },
+    "expect": {
+      "generation": 1
+    }
+  },
+  {
+    "action": "ingest-line-utilization",
+    "data": {
+      "scope": "other-scope",
+      "key": "short-question",
+      "generation": 1,
+      "sequence": 1,
+      "schema": 2,
+      "at": 100,
+      "payload": {
+        "period_seconds": 60,
+        "lines": 4,
+        "talk_seconds": 140,
+        "wrap_seconds": 25,
+        "idle_seconds": 75
+      }
+    },
+    "expect": {
+      "recorded": "usable"
+    }
+  },
+  {
+    "action": "assign-callback-question-set",
+    "data": {
+      "scope": "other-scope",
+      "at": 125,
+      "receipt": "across-depots",
+      "depot": "linden",
+      "caller": "caller-a",
+      "party": 2,
+      "remaining_seconds": 60
+    },
+    "error": 409
+  },
+  {
+    "action": "record-callback-result",
+    "data": {
+      "receipt": "recovered",
+      "event": "reported-2",
+      "at": 125,
+      "received": 126,
+      "label": "call_overrun"
+    },
+    "expect": {
+      "recorded": true
+    }
+  },
+  {
+    "action": "assign-callback-question-set",
+    "data": {
+      "scope": "linden-depot",
+      "at": 127,
+      "receipt": "tripped",
+      "depot": "linden",
+      "caller": "caller-a",
+      "party": 2,
+      "remaining_seconds": 60
+    },
+    "expect": {
+      "selected": "manual-question"
+    }
+  },
+  {
+    "action": "ingest-line-utilization",
+    "data": {
+      "scope": "linden-depot",
+      "key": "short-question",
+      "generation": 1,
+      "sequence": 4,
+      "schema": 2,
+      "at": 121,
+      "payload": {
+        "period_seconds": 60,
+        "lines": 4,
+        "talk_seconds": 140,
+        "wrap_seconds": 25,
+        "idle_seconds": 75
+      }
+    },
+    "error": 409
+  },
+  {
+    "action": "sample-outcomes",
+    "data": {
+      "scope": "linden-depot",
+      "epoch": 1,
+      "at": 129
+    }
+  }
+]

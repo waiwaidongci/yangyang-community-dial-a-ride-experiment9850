@@ -1,0 +1,79 @@
+{
+  "edition": {
+    "name": "opening-edition",
+    "baseline": "manual-question",
+    "ttl": 90,
+    "budget": 175,
+    "min_sample": 1,
+    "scope_floor": 1,
+    "holdout_bp": 1500,
+    "entries": [
+      {
+        "key": "manual-question",
+        "label": "manual-question public output",
+        "zones": [
+          "linden",
+          "south"
+        ],
+        "max_party": 8,
+        "expected_seconds": 45
+      },
+      {
+        "key": "short-question",
+        "label": "short-question public output",
+        "zones": [
+          "linden",
+          "south"
+        ],
+        "max_party": 5,
+        "expected_seconds": 25
+      },
+      {
+        "key": "partial-row"
+      }
+    ]
+  },
+  "observations": [
+    {
+      "scope": "linden-depot",
+      "key": "manual-question",
+      "generation": 1,
+      "sequence": 1,
+      "schema": 1,
+      "at": 100,
+      "payload": {
+        "period_seconds": 60,
+        "lines": 2,
+        "talk_seconds": 64
+      }
+    },
+    {
+      "scope": "linden-depot",
+      "key": "short-question",
+      "generation": 1,
+      "sequence": 1,
+      "schema": 2,
+      "at": 100,
+      "payload": {
+        "period_seconds": 60,
+        "lines": 4,
+        "talk_seconds": 140,
+        "wrap_seconds": 25,
+        "idle_seconds": 75
+      }
+    }
+  ],
+  "request": {
+    "scope": "linden-depot",
+    "at": 110,
+    "receipt": "result-1",
+    "depot": "linden",
+    "caller": "caller-a",
+    "party": 2,
+    "remaining_seconds": 60
+  },
+  "disagreement": {
+    "wrap_seconds": 40
+  },
+  "expected_cause": "line_time_balance"
+}

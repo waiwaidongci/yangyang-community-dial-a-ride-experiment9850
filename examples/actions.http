@@ -1,0 +1,144 @@
+@base = http://127.0.0.1:20012
+
+GET {{base}}/health
+
+###
+
+GET {{base}}/v1/actions
+
+###
+
+# 1. Expected HTTP 200
+POST {{base}}/v1/actions/stage-callback-question-sets
+Content-Type: application/json
+
+{
+  "name": "opening-edition",
+  "baseline": "manual-question",
+  "ttl": 90,
+  "budget": 175,
+  "min_sample": 1,
+  "scope_floor": 1,
+  "holdout_bp": 1500,
+  "entries": [
+    {
+      "key": "manual-question",
+      "label": "manual-question public output",
+      "zones": [
+        "linden",
+        "south"
+      ],
+      "max_party": 8,
+      "expected_seconds": 45
+    },
+    {
+      "key": "short-question",
+      "label": "short-question public output",
+      "zones": [
+        "linden",
+        "south"
+      ],
+      "max_party": 5,
+      "expected_seconds": 25
+    },
+    {
+      "key": "partial-row"
+    }
+  ]
+}
+
+###
+
+# 2. Expected HTTP 200
+POST {{base}}/v1/actions/activate-callback-question-sets
+Content-Type: application/json
+
+{
+  "edition": 1,
+  "epoch": 0,
+  "at": 80
+}
+
+###
+
+# 3. Expected HTTP 200
+POST {{base}}/v1/actions/bind-fleet-timer
+Content-Type: application/json
+
+{
+  "scope": "linden-depot",
+  "key": "manual-question",
+  "expected_generation": 0,
+  "at": 90
+}
+
+###
+
+# 4. Expected HTTP 200
+POST {{base}}/v1/actions/ingest-line-utilization
+Content-Type: application/json
+
+{
+  "scope": "linden-depot",
+  "key": "manual-question",
+  "generation": 1,
+  "sequence": 1,
+  "schema": 1,
+  "at": 100,
+  "payload": {
+    "period_seconds": 60,
+    "lines": 2,
+    "talk_seconds": 64
+  }
+}
+
+###
+
+# 5. Expected HTTP 200
+POST {{base}}/v1/actions/bind-fleet-timer
+Content-Type: application/json
+
+{
+  "scope": "linden-depot",
+  "key": "short-question",
+  "expected_generation": 0,
+  "at": 90
+}
+
+###
+
+# 6. Expected HTTP 200
+POST {{base}}/v1/actions/ingest-line-utilization
+Content-Type: application/json
+
+{
+  "scope": "linden-depot",
+  "key": "short-question",
+  "generation": 1,
+  "sequence": 1,
+  "schema": 2,
+  "at": 100,
+  "payload": {
+    "period_seconds": 60,
+    "lines": 4,
+    "talk_seconds": 140,
+    "wrap_seconds": 25,
+    "idle_seconds": 75
+  }
+}
+
+###
+
+# 7. Expected HTTP 200
+POST {{base}}/v1/actions/assign-callback-question-set
+Content-Type: application/json
+
+{
+  "scope": "linden-depot",
+  "at": 110,
+  "receipt": "result-1",
+  "depot": "linden",
+  "caller": "caller-a",
+  "party": 2,
+  "remaining_seconds": 60
+}
